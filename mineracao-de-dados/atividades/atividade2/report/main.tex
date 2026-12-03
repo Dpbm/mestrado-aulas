@@ -1,0 +1,330 @@
+\documentclass{article}
+\usepackage{authblk}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\bibliographystyle{ieeetr}
+
+
+\author[1]{Alexandre Silva \texttt{alexandre.silva1@unesp.br}}
+
+\affil[1]{Ibilce - Instituto de Biociências, Letras e Ciências Exatas - Câmpus de São José do Rio Preto - Unesp}
+
+\title{Detecção de anomalias aplicada à análise de desempenho de estudantes}
+
+\begin{document}
+
+\maketitle
+
+\section{Introdução}\label{sec:Introduction}
+
+Para este trabalho, foram aplicadas técnicas de detecção de anomalias sobre o dataset disponível em \cite{Dataset}. O intuito deste projeto é avaliar se dados visualmente considerados \textit{outliers} podem ser fielmente detectados por estes algoritmos.
+
+O dataset em questão\cite{Dataset}, representa uma amostra sintética de dados de $1000$ alunos, com respeito a diferentes fatores, como questões demográficas, suporte provido pelo ambiente familiar, questões comportamentais e notas obtidas em diferentes exames.
+
+Realizamos previamente uma análise exploratória dos dados em busca de melhores features para a redução do espaço. Posteriormente, foram testados três métodos de detecção de anomalias, sendo eles: \textit{DBScan}, \textit{Local Outlier Factor} e \textit{Isolation Forest}. Todos os algoritmos foram testados com seus hiperparâmetros default, providos pelo \textit{scikit-learn}, e posteriormente a análise de diferentes combinações de parâmetros para melhores resultados.  
+
+Nas seções abaixo, detalharemos como o trabalho foi feito e evidenciaremos os resultados obtidos. Este projeto está estruturado da seguinte forma. Seção~\ref{sec:Dataset} apresenta os dados e as análises feitas sobre eles. Na Seção~\ref{sec:Methods}, apresentamos os métodos, os parâmetros usados e os resultados obtidos. Por fim, na Seção~\ref{sec:Conclusions} analisamos os resultados e mostramos nossas perspectivas futuras.
+
+
+\section{Análise do Dataset} \label{sec:Dataset}
+
+O dataset escolhido \cite{Dataset} possui $22$ colunas, do qual uma delas (\textit{Nome}) foi removida por não ser relevante para o estudo, com $1000$ linhas representando instâncias sintéticas de alunos, sem valores faltantes. Neste, a idade mínima é $18$ anos e máxima $25$ anos, com desvio padrão $\sigma \approx 2$. 
+
+\newpage
+
+Para iniciar a análise preliminar do conjunto, foi verificado a distribuição de dados por gênero. Como mostrado na Figura~\ref{fig:genders}, estes valores se apresentavam balanceados. Como curiosidade, decidimos averiguar se havia alguma diferença de resultado entre gêneros, contudo, como mostrado na Figura~\ref{fig:grades}, não foi evidenciado nenhum comportamento anômalo entre as notas de alunos homem e mulheres, então descartamos a hipótese.
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.5\linewidth]{gender_dist.png}
+	\caption{Distribuição de gênero.}
+	\label{fig:genders}
+\end{figure}
+
+No caso deste dataset, era possível separar o conjunto de features em $4$ categorias, sendo elas: \textit{dados demográficos} (Figura~\ref{fig:demographics}), \textit{base do aluno (família/bolsa de estudos)} (Figura~\ref{fig:background}), \textit{estatísticas sobre comportamento} (Figura~\ref{fig:behavior}) e \textit{estatística sobre as notas obtidas} (Figura~\ref{fig:grades}).
+
+\newpage
+
+\begin{figure}[h]
+
+\begin{subfigure}{0.5\textwidth}
+	\centering
+	\includegraphics[width=1\linewidth]{demographics.png}
+	\caption{Dados demográficos por gênero.}
+	\label{fig:demographics}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.5\textwidth}
+	\centering
+	\includegraphics[width=1\linewidth]{background.png}
+	\caption{Dados de base do aluno por gênero.}
+	\label{fig:background}
+\end{subfigure}
+
+
+\vfill
+
+\begin{subfigure}{0.5\textwidth}
+	\centering
+	\includegraphics[width=0.8\linewidth]{behavior.png}
+	\caption{Dados de comportamento do aluno por gênero.}
+	\label{fig:behavior}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.5\textwidth}
+	\centering
+	\includegraphics[width=0.8\linewidth]{grades.png}
+	\caption{Dados de notas do aluno por gênero.}
+	\label{fig:grades}
+\end{subfigure}
+\end{figure}
+
+
+\newpage
+
+Dado a distribuição das notas (Figura~\ref{fig:grades}) e os objetivos deste trabalho, foram separados os dados de pessoas com conceitos $A$ e $F$ para análise, possuindo $83$ e $4$ instâncias, respectivamente.
+
+Em instâncias com conceito $F$, notou-se um padrão evidente. Este consiste em altos níveis de estresse (entre $5$ e $7$), trabalho em conjunto dos estudos e poucas horas diárias de sono (entre $2$ e $5$ horas). 
+
+Um fato interessante notado, foi a desconexão entre níveis de frequência as aulas e a nota final. Foi evidenciado que mesmo pessoas que obtiveram nota $F$, possuíam altos níveis de frequências (valores $\geq 65$). Além disso, uma dessas instâncias possuía horas de estudo igual à $15.50$, o que indica que não necessariamente estudar muito por si só é um fator para notas melhores.
+
+Já no conceito $A$, o oposto era evidente. Níveis menores de estresse e horas de estudo mais bem distribuídas (Figura~\ref{fig:dist-stress}).
+
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=1\linewidth]{stress.png}
+	\caption{Distribuição de notas por níveis de estresse, frequência e horas de sono.}
+	\label{fig:dist-stress}
+\end{figure}
+
+\newpage
+
+Assim, pode-se supor que maiores níveis de estresse e menores horas de sono, podem ser os fatores principais para a redução do rendimento escolar. Adicionalmente, a quantidade de horas de estudo representa uma feature adicional. Como mostrado no gráfico da Figura~\ref{fig:3d}, quanto menos estresse e mais horas de sono, um aluno pode estudar por mais tempo e melhorar seu resultado.
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.8\linewidth]{3d.png}
+	\caption{Relação níveis de estresse, horas de estudo e horas de sono por nota média (\textit{Score}).}
+	\label{fig:3d}
+\end{figure}
+
+Um fator importante a ser notado, é que para este dataset, não foram notadas distribuições evidentes com relação às regiões de moradia dos estudantes. Contudo, não podemos presumir que este mesmo padrão seja visto em dados reais, dado que pessoas que moram em regiões suburbanas ou rurais podem ter mais dificuldade em relação à transporte e/ou outros fatores. 
+
+Por outro lado, neste dataset é mostrado que trabalhar em conjunto com os estudos pode reduzir o rendimento, dado que todos com conceito $F$ trabalham. No entanto, não é possível afirmar com certeza esta informação, uma vez que o dataset não apresenta maiores detalhes sobre isso. Assim, supomos que níveis de estresse estejam atrelados ao trabalho (Figura~\ref{fig:job-stress}), do qual pode ser potencializado com datas próximas de provas (Figura~\ref{fig:date}). Outro fator limitante neste conjunto de dados, é a ausência do período de estudo e trabalho, o que seria importante para inferir a causa do estresse. 
+
+\newpage
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.8\linewidth]{stress-exam.png}
+	\caption{Relação níveis de estresse e a proximidade das provas.}
+	\label{fig:date}
+\end{figure}
+
+Assim, definimos que as features escolhidas são: \textit{horas de estudo diárias}, \textit{horas de sono diárias} e \textit{níveis de estresse}. A variável binária indicando que um aluno possui emprego não foi usada, devido à sua suposta relação com níveis de estresse como mostramos no gráfico Figura~\ref{fig:job-stress}.
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.7\linewidth]{stress-job-dist.png}
+	\caption{Relação de níveis de estresse e trabalho por gênero.}
+	\label{fig:job-stress}
+\end{figure}
+
+\newpage
+
+
+\subsection{Definição de Outliers}
+
+De forma geral, para este trabalho, foram definidos como outliers os extremos de notas obtidas, sendo os valores considerados:
+
+\begin{itemize}
+\item Todas as instâncias com conceito $F$, dado que são apenas $4$ e em situações reais seriam tidos como valores anômalos, na maioria dos casos.
+\item Para valores em destaque com conceito $A$, foi utilizado o gráfico mostrado na Figura~\ref{fig:grade-A}, do qual evidência um espaço entre pessoas com notas médias $\leq 94$ e $\geq 96$. Dessa forma, foram selecionados todos os resultados com conceito $A$ e nota média $\geq 96$, totalizando $3$ instâncias. 
+\end{itemize}
+
+Sendo assim, o total de anomalias classificadas manualmente compõem um conjunto de $7$ instâncias.
+
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.8\linewidth]{max-grades-outliers.png}
+	\caption{Comparação de features no subconjunto de conceito $A$. Utilizando como base a última linha, é evidente um espaçamento entre alunos com conceito $A$ e notas $\leq 94$ e pessoas no mesmo conceito mas notas acima ($\geq 96$), representando a minoria dos casos. }
+	\label{fig:grade-A}
+\end{figure}
+
+
+\section{Verificação dos Métodos propostos} \label{sec:Methods}
+
+Como citado na introdução (Seção~\ref{sec:Introduction}), utilizaremos três métodos distintos para avaliar a possibilidade de encontrar os outliers manualmente classificados. 
+
+No entanto, antes da uso destes, as features escolhidas foram normalizadas usando \textit{StandardScaler}. Posteriormente, foi aplicado o método PCA para redução de dimensionalidade. O resultado de PCA para dois componentes pode ser visto na Figura~\ref{fig:PCA}.
+
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.8\linewidth]{PCA.png}
+	\caption{PCA de dois componentes para as features selecionadas. Valor $0$ representam instâncias classificadas como normais e $1$ como outliers.}
+	\label{fig:PCA}
+\end{figure}
+
+Utilizamos a métrica \textit{F1-macro} como base para a escolha do melhor conjunto de hiperparametros, uma vez que \textit{F1} é uma escolha razoável para datasets desbalanceados (dado que o dataset usado possui $993$ instâncias na classe-$0$ (valores normais) e $7$ na classe-$1$ (outliers)) e sua versão macro define mesma importância para todas as classes em questão.
+
+\subsection{DBScan}
+
+A primeira alternativa utilizada foi o método de clusterização \textit{DBScan}. Este, baseia-se no agrupamento dos dados pela densidades de pontos em uma região. Ao agrupar Regiões menos densas, estas podem, muitas vezes, serem consideradas outliers.
+
+No nosso caso, fizemos a avaliação do modelo padrão, como mostrado na Figura~\ref{fig:dbscan-default}, com os parâmetros padrão $eps = 0.5; min\_samples = 5$. Seu F1-macro resultante foi de $0.55$.
+
+\begin{figure}[h]
+
+\begin{subfigure}{0.5\textwidth}
+	\centering
+	\includegraphics[width=1\linewidth]{DBSCAN-default.png}
+	\caption{Classificação dos pontos.}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.5\textwidth}
+	\centering
+	\includegraphics[width=1\linewidth]{DBSCAN-default-confusion-matrix.png}
+	\caption{Matrix de confusão.}
+\end{subfigure}
+
+\caption{Resultados DBScan com parâmetros default.}
+\label{fig:dbscan-default}
+
+\end{figure}
+
+\newpage
+
+Em seguida, submetemos o algoritmo à uma busca de hiperparâmetros, testando todas as combinações dentre os conjuntos $eps \in \{ 0.2, 0.5, 0.7\}$ e $min\_samples \in \{2,5,7\}$, sendo os melhores parâmetros encontrados $eps = 0.7$ e $min\_samples = 5$, aumentando o F1-macro para $0.65$ e gerando o gráfico e matriz de confusão presentes na Figura~\ref{fig:dbscan-best}.
+
+\begin{figure}[h]
+
+\begin{subfigure}{0.5\textwidth}
+	\centering
+	\includegraphics[width=1\linewidth]{DBSCAN-best-params.png}
+	\caption{Classificação dos pontos.}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.5\textwidth}
+	\centering
+	\includegraphics[width=1\linewidth]{DBSCAN-best-params-confusion-matrix.png}
+	\caption{Matrix de confusão.}
+\end{subfigure}
+
+\caption{Resultados DBScan com parâmetros $eps = 0.7; min\_samples = 5$.}
+\label{fig:dbscan-best}
+
+\end{figure}
+
+\newpage
+
+
+\subsection{Local Outlier Factor (LOF)}
+
+O segundo método utilizado foi \textit{Local Outlier Factor (LOF)}, do qual baseia-se na comparação da densidade da região em que um ponto faz parte com relação a densidade dos seus $k$ vizinhos mais próximos.
+
+Durante a aplicação do método, seguimos a mesma sequência que foi aplicada em DBScan. Primeiro testamos o método default, sendo o default em \textit{scikit-learn} $k=20$, o qual gerou $\text{F1-macro} = 0.56$ e os resultados podem ser vistos na Figura~\ref{fig:lof-default}.
+
+\begin{figure}[h]
+
+\begin{subfigure}{0.5\textwidth}
+	\centering
+	\includegraphics[width=1\linewidth]{LOF-default.png}
+	\caption{Classificação dos pontos.}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.5\textwidth}
+	\centering
+	\includegraphics[width=1\linewidth]{LOF-default-confusion-matrix.png}
+	\caption{Matrix de confusão.}
+\end{subfigure}
+
+\caption{Resultados LOF com parâmetros default.}
+\label{fig:lof-default}
+
+\end{figure}
+
+
+Para a busca do melhor $k$, testamos o conjunto $\{2, 5, 10, 15, 20, 30, 40\}$, sendo o melhor valor encontrado $k=5$ com $\text{F1-macro} = 0.63$. Os resultados podem ser vistos na Figura~\ref{fig:lof-best}.
+
+\begin{figure}[h]
+
+\begin{subfigure}{0.5\textwidth}
+	\centering
+	\includegraphics[width=1\linewidth]{LOF-best-params.png}
+	\caption{Classificação dos pontos.}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.5\textwidth}
+	\centering
+	\includegraphics[width=1\linewidth]{LOF-best-params-confusion-matrix.png}
+	\caption{Matrix de confusão.}
+\end{subfigure}
+
+\caption{Resultados LOF com parâmetro $k=5$.}
+\label{fig:lof-best}
+
+\end{figure}
+
+\newpage
+
+\subsection{Isolation Forest}
+
+Por fim, foi utilizado o algoritmo \textit{Isolation Forest}. Este, se baseia no algoritmo \textit{Random Forest} e parte do pré-suposto que durante a travessia da árvore, um valor que é classificado logo no inicio possui grande chance de ser uma anomalia.
+
+Assim, aplicamos novamente o método em seu estado padrão, do qual gerou $\text{F1-macro} = 0.49$ e os resultados da Figura~\ref{fig:if-default}.
+
+\begin{figure}[h]
+
+\begin{subfigure}{0.5\textwidth}
+	\centering
+	\includegraphics[width=1\linewidth]{isolation-forest-default.png}
+	\caption{Classificação dos pontos.}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.5\textwidth}
+	\centering
+	\includegraphics[width=1\linewidth]{isolation-forest-default-confusion-matrix.png}
+	\caption{Matrix de confusão.}
+\end{subfigure}
+
+\caption{Resultados Isolation Forest com parâmetros default.}
+\label{fig:if-default}
+
+\end{figure}
+
+Após isso, variamos o número de estimadores para $\{20, 80, 100, 120, 150, 200\}$, sendo o valor padrão $100$. No nosso teste, utilizando $random\_state=42$, o melhor resultado foi o mesmo do valor padrão.
+
+\section{Conclusões}\label{sec:Conclusions}
+
+Baseando-se na Tabela~\ref{tb:results}, com relação a quantia de alunos classificados como outliers, Isolation Forest mesmo entregando um valor menor de F1-macro, conseguiu encontrar um valor maior do que seus concorrentes. 
+
+Contudo, nota-se que este apresentou maior desvio em relação a quantidade de falsos positivos e falsos negativos (Figura~\ref{fig:if-default}). Muito dessa discrepância com relação aos outros testes pode ser atribuída à natureza do problema denotado neste trabalho. A relação de ser outlier ou não é primordialmente linear, dada a relação menos horas de sono, maior nível de estresse e menor quantidade de horas de estudo aproveitadas, diminuírem a nota do aluno. Assim, métodos de proximidade podem se aproveitar do espaço de valores gerados pela relação linear. Por outro lado, Isolation Forest pode buscar por outros tipos de relações que não necessariamente condizem com a relação prevista. 
+
+Em linhas gerais, concluímos este trabalho mostrando que foi possível encontrar a maioria dos casos que definimos manualmente. Além disso, propomos em trabalhos futuros, a exploração de outros métodos, como \textit{One-Class SVM}, e o uso de outros conjuntos de dados, tanto sintéticos como dados reais.
+
+\begin{table}[h]
+  \centering
+  \caption{Comparação dos resultados.}
+  \label{tb:results}
+  \begin{tabular}{ccc}
+    \toprule
+    Método & Melhor F1-macro & Classificações classe-$1$ \\
+    \midrule
+    DBScan & $0.65$ & $3$ \\
+    LOF & $0.63$ & $4$ \\
+    Isolation Forest & $0.49$ & $6$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+
+\bibliography{references}
+
+\end{document}
